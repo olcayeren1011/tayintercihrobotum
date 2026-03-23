@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2026 Emniyet Tayin Simülatörü - V10 Final</title>
+    <script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
+    <style>
+        :root {
+            --primary: #1e3a8a;
+            --secondary: #334155;
+            --success: #16a34a;
+            --danger: #e11d48;
+            --info: #0284c7;
+            --warning: #d97706;
+            --bg: #f1f5f9;
+            --card-bg: rgba(255, 255, 255, 0.95);
+        }
+        
+        body { 
+            font-family: 'Segoe UI', system-ui, sans-serif; 
+            background-color: var(--bg); 
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(30, 58, 138, 0.18) 0px, transparent 60%), 
+                radial-gradient(at 100% 0%, rgba(225, 29, 72, 0.15) 0px, transparent 60%);
+            background-attachment: fixed;
+            margin: 0; 
+            padding: 15px; 
+            color: #333; 
+        }
+
+        /* UYGULAMA PENCERESİ (MOBİL/WEB GEÇİŞİ İÇİN) */
+        #app-window { transition: all 0.4s ease; background: transparent; margin: 0 auto; width: 100%; max-width: 1400px;}
+        
+        #app-window.mobile-view { 
+            width: 400px; 
+            height: 850px; 
+            margin: 20px auto; 
+            border: 14px solid #0f172a; 
+            border-radius: 40px; 
+            background-color: var(--bg);
+            overflow-x: hidden; 
+            overflow-y: auto; 
+            box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); 
+            padding: 15px; 
+        }
+        
+        /* HEADER */
+        .header-panel { background: var(--card-bg); padding: 15px 25px; border-radius: 12px; box-shadow: 0 8px 20px rgba(0,0,0,0.06); margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; border-top: 4px solid var(--primary); }
+        .score-input-group { display: flex; align-items: center; gap: 10px; background: #f8f9fa; padding: 8px 15px; border-radius: 8px; border: 1px solid #e2e8f0; }
+        .score-input-group input { border: 1px solid #cbd5e1; padding: 6px 10px; border-radius: 5px; font-weight: bold; color: var(--primary); font-size: 16px; width: 90px; outline: none; text-align: center;}
+        
+        /* GÖRÜNÜM TOGGLE BUTONLARI */
+        .view-toggle { display: flex; gap: 4px; background: #e2e8f0; padding: 4px; border-radius: 8px; }
+        .view-btn { border: none; background: transparent; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 13px; color: #64748b; transition: 0.2s;}
+        .view-btn.active { background: #ffffff; color: var(--primary); box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+
+        /* ANA KONTEYNERLER */
+        .main-container { display: flex; flex-direction: column; gap: 20px; }
+        .panel { background: var(--card-bg); padding: 20px; border-radius: 12px; box-shadow: 0 8px 20px rgba(0,0,0,0.06); display: flex; flex-direction: column; position: relative; }
+        
+        /* HARİTA KISMI */
+        .map-section { height: auto; text-align: center; }
+        #map-container { width: 100%; max-width: 900px; margin: 0 auto; height: 380px; }
+        
+        /* LİSTELER KISMI (SABİT DİKDÖRTGEN KUTULAR) */
+        .lists-section { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .panel-list { display: flex; flex-direction: column; }
+        
+        .scrollable { 
+            height: 400px; /* SABİT YÜKSEKLİK */
+            overflow-y: auto; 
+            padding: 10px; 
+            margin-top: 10px; 
+            background: #f8fafc; 
+            border: 1px solid #cbd5e1; 
+            border-radius: 8px; 
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.02);
+        }
+        .scrollable::-webkit-scrollbar { width: 6px; }
+        .scrollable::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 4px; }
+
+        h2 { border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; margin-top: 0; color: var(--primary); font-size: 1.15rem; display: flex; justify-content: space-between; align-items: center; }
+        .city-count { font-size: 14px; background: #e2e8f0; padding: 4px 10px; border-radius: 20px; color: #475569; font-weight: bold; }
+
+        /* KART TASARIMLARI */
+        .city-card { border: 1px solid #e2e8f0; padding: 10px 12px; margin-bottom: 8px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; background: #ffffff; transition: all 0.2s ease; cursor: pointer; user-select: none; }
+        .city-card:hover { border-color: #cbd5e1; box-shadow: 0 4px 12px rgba(0,0,0,0.05); transform: translateY(-1px); }
+        .city-card.selected { border: 2px solid var(--info) !important; background-color: #f0f9ff !important; box-shadow: 0 4px 10px rgba(2, 132, 199, 0.15); }
+        
+        .city-info { display: flex; align-items: center; gap: 10px; }
+        .city-info h4 { margin: 0 0 4px 0; font-size: 14px; color: var(--primary); }
+        .city-info p { margin: 2px 0; font-size: 11px; color: #64748b; }
+        .rank-number { font-size: 15px; font-weight: bold; color: var(--info); width: 25px; text-align: center; }
+        
+        .btn { padding: 6px 12px; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; transition: 0.2s; font-size: 12px; }
+        .btn-add { background: var(--success); color: white; }
+        .btn-add:hover { background: #15803d; }
+        .btn-remove { background: var(--danger); color: white; }
+        .btn-remove:hover { background: #be123c; }
+        .btn-print { background: var(--primary); color: white; font-size: 12px; }
+        .btn-action { background: var(--info); color: white; }
+        
+        .prob-high { color: #16a34a; font-weight: bold; }
+        .prob-mid { color: #d97706; font-weight: bold; }
+        .prob-low { color: #e11d48; font-weight: bold; }
+
+        .search-bar { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; box-sizing: border-box; background: #ffffff; margin-bottom: 5px;}
+        .toolbar { display: flex; gap: 8px; margin-top: 5px; background: #ffffff; padding: 10px; border-radius: 8px; border: 1px solid #e2e8f0; }
+
+        .legend { display: flex; gap: 10px; font-size: 10px; font-weight: bold; justify-content: center; margin-top: 15px; flex-wrap: wrap; color: #475569;}
+        .legend-item { display: flex; align-items: center; gap: 4px; }
+        .color-box { width: 12px; height: 12px; border-radius: 3px; }
+
+        #custom-tooltip { display: none; position: fixed; z-index: 9999; background: rgba(255, 255, 255, 0.98); border: 1px solid var(--primary); box-shadow: 0 10px 25px rgba(0,0,0,0.15); padding: 15px; border-radius: 8px; font-size: 12px; min-width: 230px; pointer-events: none; }
+        
+        /* MOBİL GÖRÜNÜM İÇİ CSS DÜZENLEMELERİ (app-window içindeyken) */
+        .mobile-view .header-panel { flex-direction: column; justify-content: center; text-align: center; padding: 15px; }
+        .mobile-view .lists-section { grid-template-columns: 1fr; gap: 15px;}
+        .mobile-view #map-container { height: 220px; }
+        .mobile-view .scrollable { height: 350px; }
+
+        @media print {
+            body { background: #fff !important; padding: 0; margin: 0; }
+            .header-panel, .main-container, #custom-tooltip, .view-toggle { display: none !important; }
+            #print-area { display: block !important; width: 100%; }
+            .print-table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 11px; }
+            .print-table th, .print-table td { border: 1px solid #000; padding: 6px; text-align: left; }
+            .print-header { text-align: center; margin-bottom: 20px; font-size: 18px; font-weight: bold; border-bottom: 2px solid #000; padding-bottom: 10px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="print-area" style="display:none;"></div>
+    <div id="custom-tooltip"></div>
+
+    <div id="app-window" class="web-view">
+        <div class="header-panel">
+            <div>
+                <strong style="font-size: 1.3rem; color: var(--primary);">🚓 Emniyet Tayin Simülatörü</strong>
+                <div style="font-size: 11px; color: #64748b; margin-top: 2px;">Dinamik İhtimal Analizi ve Güncel Veriler</div>
+            </div>
+            
+            <div class="score-input-group">
+                <label for="userScoreInput" style="font-size:13px; font-weight: bold; color: var(--secondary);">Puanım:</label>
+                <input type="number" id="userScoreInput" value="10000" onchange="updateScore()" onkeyup="if(event.key === 'Enter') updateScore()">
+                <button class="btn btn-action" onclick="updateScore()">🔄 Güncelle</button>
+            </div>
+
+            <div class="view-toggle">
+                <button class="view-btn active" id="btnWeb" onclick="setView('web')">💻 Web</button>
+                <button class="view-btn" id="btnMobile" onclick="setView('mobile')">📱 Mobil</button>
+            </div>
+        </div>
+
+        <div class="main-container">
+            <div class="panel map-section">
+                <h2 style="margin-bottom: 5px; justify-content: center; font-size: 1rem;">Türkiye Haritası (Tercih Dağılımı)</h2>
+                <div id="map-container"></div>
+                <div class="legend">
+                    <div class="legend-item"><div class="color-box" style="background:#cbd5e1;"></div> Havuz</div>
+                    <div class="legend-item"><div class="color-box" style="background:#e11d48;"></div> Puan Yetmiyor</div>
+                    <div class="legend-item"><div class="color-box" style="background:#f59e0b;"></div> Marmara</div>
+                    <div class="legend-item"><div class="color-box" style="background:#10b981;"></div> Ege</div>
+                    <div class="legend-item"><div class="color-box" style="background:#0ea5e9;"></div> Akdeniz</div>
+                    <div class="legend-item"><div class="color-box" style="background:#f97316;"></div> İç Anadolu</div>
+                    <div class="legend-item"><div class="color-box" style="background:#059669;"></div> Karadeniz</div>
+                    <div class="legend-item"><div class="color-box" style="background:#8b5cf6;"></div> Doğu A.</div>
+                    <div class="legend-item"><div class="color-box" style="background:#ea580c;"></div> G.Doğu A.</div>
+                </div>
+            </div>
+
+            <div class="lists-section">
+                <div class="panel panel-list">
+                    <h2>Uygun İller Havuzu <span class="city-count" id="pool-count">0 İl</span></h2>
+                    <input type="text" id="searchInput" class="search-bar" placeholder="🔍 Listede İl Ara..." onkeyup="filterPool()">
+                    <div id="city-pool" class="scrollable"></div>
+                </div>
+
+                <div class="panel panel-list">
+                    <h2>
+                        Tercih Listem <span class="city-count" id="pref-count">0 İl</span>
+                        <button class="btn btn-print" onclick="preparePrint()">🖨️ Döküm Al</button>
+                    </h2>
+                    <div class="toolbar">
+                        <button class="btn btn-action" onclick="moveSelectedUp()">⬆️ Yukarı</button>
+                        <button class="btn btn-action" onclick="moveSelectedDown()">⬇️ Aşağı</button>
+                        <span style="font-size:10px; color:#64748b; margin-left:auto; display:flex; align-items:center;">🖱️ İllere tıklayarak seçin</span>
+                    </div>
+                    <div id="preference-list" class="scrollable"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- WEB/MOBIL GÖRÜNÜM TOGGLE ---
+        function setView(mode) {
+            const appWindow = document.getElementById('app-window');
+            const btnWeb = document.getElementById('btnWeb');
+            const btnMobile = document.getElementById('btnMobile');
+            
+            if(mode === 'mobile') {
+                appWindow.className = 'mobile-view';
+                btnMobile.classList.add('active');
+                btnWeb.classList.remove('active');
+            } else {
+                appWindow.className = 'web-view';
+                btnWeb.classList.add('active');
+                btnMobile.classList.remove('active');
+            }
+            // Çerçeve değiştiğinde haritayı yeni boyuta göre tekrar çiz
+            setTimeout(drawMap, 300); 
+        }
+
+        // --- DATA ---
+        let myScore = parseInt(localStorage.getItem('myCustomScore2026')) || 10000;
+        document.getElementById('userScoreInput').value = myScore;
+
+        const plates = {
+            "ADANA": "01", "ANKARA": "06", "ANTALYA": "07", "GAZİANTEP": "27", "İSTANBUL": "34", "İZMİR": "35", "KOCAELİ": "41", "KONYA": "42", "MERSİN": "33", "BURSA": "16", "KİLİS": "79", "TEKİRDAĞ": "59", "EDİRNE": "22", "SAKARYA": "54", "KASTAMONU": "37", "AFYONKARAHİSAR": "03", "KIRKLARELİ": "39", "KÜTAHYA": "43", "BİLECİK": "11", "ESKİŞEHİR": "26", "AKSARAY": "68", "BARTIN": "74", "MUĞLA": "48", "BOLU": "14", "ÇANKIRI": "18", "DENİZLİ": "20", "ÇORUM": "19", "BALIKESİR": "10", "GİRESUN": "28", "ISPARTA": "32", "AMASYA": "05", "AYDIN": "09", "ÇANAKKALE": "17", "DÜZCE": "81", "TRABZON": "61", "KARABÜK": "78", "KARAMAN": "70", "OSMANİYE": "80", "SİNOP": "57", "ZONGULDAK": "67", "SAMSUN": "55", "YALOVA": "77", "ORDU": "52", "UŞAK": "64", "NEVŞEHİR": "50", "KIRŞEHİR": "40", "BURDUR": "15", "MANİSA": "45", "KIRIKKALE": "71", "KAYSERİ": "38", "NİĞDE": "51", "HATAY": "31", "MALATYA": "44", "KAHRAMANMARAŞ": "46", "SİVAS": "58", "TOKAT": "60", "YOZGAT": "66", "RİZE": "53"
+        };
+
+        const citiesData = [
+            { id: 1, name: "İSTANBUL", region: "Marmara Bölgesi", minScore: 3616, duration: 10, kira: "35.000 - 55.000 TL", tazminat: "5.380 TL", lojman: "Var (Kısıtlı)", devletHastane: 64, ozelHastane: 48, avm: 114 },
+            { id: 2, name: "ADANA", region: "Akdeniz Bölgesi", minScore: 6986, duration: 8, kira: "20.000 - 30.000 TL", tazminat: "5.380 TL", lojman: "Var", devletHastane: 9, ozelHastane: 6, avm: 15 },
+            { id: 3, name: "ANKARA", region: "İç Anadolu Bölgesi", minScore: 7468, duration: 10, kira: "25.000 - 40.000 TL", tazminat: "3.791 TL", lojman: "Var", devletHastane: 23, ozelHastane: 17, avm: 35 },
+            { id: 4, name: "ANTALYA", region: "Akdeniz Bölgesi", minScore: 7925, duration: 8, kira: "30.000 - 45.000 TL", tazminat: "Ödeme Yok", lojman: "Var (Kısıtlı)", devletHastane: 10, ozelHastane: 8, avm: 15 },
+            { id: 5, name: "GAZİANTEP", region: "Güneydoğu Anadolu Bölgesi", minScore: 7244, duration: 8, kira: "22.000 - 32.000 TL", tazminat: "3.791 TL", lojman: "Var", devletHastane: 8, ozelHastane: 6, avm: 15 },
+            { id: 6, name: "KOCAELİ", region: "Marmara Bölgesi", minScore: 7500, duration: 8, kira: "22.000 - 35.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 8, ozelHastane: 6, avm: 15 },
+            { id: 7, name: "KONYA", region: "İç Anadolu Bölgesi", minScore: 7823, duration: 8, kira: "18.000 - 26.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 9, ozelHastane: 6, avm: 15 },
+            { id: 8, name: "İZMİR", region: "Ege Bölgesi", minScore: 7747, duration: 10, kira: "28.000 - 45.000 TL", tazminat: "3.791 TL", lojman: "Var (Kısıtlı)", devletHastane: 18, ozelHastane: 13, avm: 35 },
+            { id: 9, name: "MERSİN", region: "Akdeniz Bölgesi", minScore: 8515, duration: 8, kira: "20.000 - 32.000 TL", tazminat: "5.380 TL", lojman: "Var", devletHastane: 7, ozelHastane: 5, avm: 6 },
+            { id: 10, name: "BURSA", region: "Marmara Bölgesi", minScore: 8409, duration: 10, kira: "23.000 - 35.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 12, ozelHastane: 9, avm: 15 },
+            { id: 11, name: "KİLİS", region: "Güneydoğu Anadolu Bölgesi", minScore: 8766, duration: 6, kira: "15.000 - 22.000 TL", tazminat: "11.000 TL", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 12, name: "TEKİRDAĞ", region: "Marmara Bölgesi", minScore: 7811, duration: 8, kira: "18.000 - 28.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 4, ozelHastane: 3, avm: 6 },
+            { id: 13, name: "EDİRNE", region: "Marmara Bölgesi", minScore: 7463, duration: 8, kira: "17.000 - 25.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 14, name: "SAKARYA", region: "Marmara Bölgesi", minScore: 8863, duration: 8, kira: "18.000 - 26.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 4, ozelHastane: 3, avm: 6 },
+            { id: 15, name: "KASTAMONU", region: "Karadeniz Bölgesi", minScore: 8914, duration: 8, kira: "14.000 - 20.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 16, name: "AFYONKARAHİSAR", region: "Ege Bölgesi", minScore: 8784, duration: 8, kira: "15.000 - 22.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 3, ozelHastane: 2, avm: 2 },
+            { id: 17, name: "KIRKLARELİ", region: "Marmara Bölgesi", minScore: 7680, duration: 8, kira: "16.000 - 23.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 18, name: "KÜTAHYA", region: "Ege Bölgesi", minScore: 9120, duration: 8, kira: "15.000 - 21.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 19, name: "BİLECİK", region: "Marmara Bölgesi", minScore: 9556, duration: 8, kira: "15.000 - 20.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 20, name: "ESKİŞEHİR", region: "İç Anadolu Bölgesi", minScore: 9747, duration: 8, kira: "20.000 - 30.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 3, ozelHastane: 2, avm: 2 },
+            { id: 21, name: "AKSARAY", region: "İç Anadolu Bölgesi", minScore: 9886, duration: 8, kira: "15.000 - 22.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 22, name: "BARTIN", region: "Karadeniz Bölgesi", minScore: 9701, duration: 8, kira: "15.000 - 21.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 23, name: "MUĞLA", region: "Ege Bölgesi", minScore: 9843, duration: 8, kira: "28.000 - 45.000 TL", tazminat: "Ödeme Yok", lojman: "Var (Kısıtlı)", devletHastane: 4, ozelHastane: 3, avm: 3 },
+            { id: 24, name: "BOLU", region: "Karadeniz Bölgesi", minScore: 9604, duration: 8, kira: "17.000 - 24.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 25, name: "ÇANKIRI", region: "İç Anadolu Bölgesi", minScore: 9153, duration: 8, kira: "14.000 - 19.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 26, name: "DENİZLİ", region: "Ege Bölgesi", minScore: 10270, duration: 8, kira: "18.000 - 26.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 4, ozelHastane: 3, avm: 6 },
+            { id: 27, name: "ÇORUM", region: "Karadeniz Bölgesi", minScore: 10084, duration: 8, kira: "15.000 - 21.000 TL", tazminat: "5.380 TL", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 28, name: "BALIKESİR", region: "Marmara Bölgesi", minScore: 10406, duration: 8, kira: "18.000 - 28.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 5, ozelHastane: 3, avm: 6 },
+            { id: 29, name: "GİRESUN", region: "Karadeniz Bölgesi", minScore: 10057, duration: 8, kira: "16.000 - 22.000 TL", tazminat: "7.149 TL", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 30, name: "ISPARTA", region: "Akdeniz Bölgesi", minScore: 10169, duration: 8, kira: "16.000 - 23.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 31, name: "AMASYA", region: "Karadeniz Bölgesi", minScore: 10119, duration: 8, kira: "15.000 - 21.000 TL", tazminat: "5.380 TL", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 32, name: "AYDIN", region: "Ege Bölgesi", minScore: 10681, duration: 8, kira: "20.000 - 30.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 4, ozelHastane: 3, avm: 6 },
+            { id: 33, name: "ÇANAKKALE", region: "Marmara Bölgesi", minScore: 10135, duration: 8, kira: "20.000 - 32.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 34, name: "DÜZCE", region: "Karadeniz Bölgesi", minScore: 10008, duration: 8, kira: "16.000 - 24.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 35, name: "TRABZON", region: "Karadeniz Bölgesi", minScore: 9855, duration: 8, kira: "20.000 - 30.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 3, ozelHastane: 2, avm: 2 },
+            { id: 36, name: "KARABÜK", region: "Karadeniz Bölgesi", minScore: 9503, duration: 8, kira: "15.000 - 21.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 37, name: "KARAMAN", region: "İç Anadolu Bölgesi", minScore: 11301, duration: 8, kira: "14.000 - 19.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 38, name: "OSMANİYE", region: "Akdeniz Bölgesi", minScore: 11028, duration: 8, kira: "16.000 - 22.000 TL", tazminat: "7.149 TL", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 39, name: "SİNOP", region: "Karadeniz Bölgesi", minScore: 10437, duration: 8, kira: "16.000 - 23.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 40, name: "ZONGULDAK", region: "Karadeniz Bölgesi", minScore: 9144, duration: 8, kira: "16.000 - 24.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 41, name: "SAMSUN", region: "Karadeniz Bölgesi", minScore: 10174, duration: 8, kira: "18.000 - 28.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 5, ozelHastane: 4, avm: 6 },
+            { id: 42, name: "YALOVA", region: "Marmara Bölgesi", minScore: 10442, duration: 6, kira: "20.000 - 30.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 43, name: "ORDU", region: "Karadeniz Bölgesi", minScore: 10235, duration: 8, kira: "17.000 - 25.000 TL", tazminat: "5.380 TL", lojman: "Var", devletHastane: 3, ozelHastane: 2, avm: 2 },
+            { id: 44, name: "UŞAK", region: "Ege Bölgesi", minScore: 10062, duration: 8, kira: "15.000 - 21.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 45, name: "NEVŞEHİR", region: "İç Anadolu Bölgesi", minScore: 10725, duration: 8, kira: "16.000 - 23.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 46, name: "KIRŞEHİR", region: "İç Anadolu Bölgesi", minScore: 10638, duration: 8, kira: "14.000 - 19.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 47, name: "BURDUR", region: "Akdeniz Bölgesi", minScore: 10115, duration: 8, kira: "15.000 - 21.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 48, name: "MANİSA", region: "Ege Bölgesi", minScore: 9917, duration: 8, kira: "18.000 - 26.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 6, ozelHastane: 4, avm: 6 },
+            { id: 49, name: "KIRIKKALE", region: "İç Anadolu Bölgesi", minScore: 9824, duration: 8, kira: "15.000 - 21.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 50, name: "KAYSERİ", region: "İç Anadolu Bölgesi", minScore: 10902, duration: 8, kira: "18.000 - 26.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 5, ozelHastane: 4, avm: 6 },
+            { id: 51, name: "NİĞDE", region: "İç Anadolu Bölgesi", minScore: 11326, duration: 8, kira: "14.000 - 20.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 52, name: "HATAY", region: "Akdeniz Bölgesi", minScore: 6800, duration: 8, kira: "20.000 - 30.000 TL", tazminat: "11.000 TL", lojman: "Var (Konteyner)", devletHastane: 6, ozelHastane: 5, avm: 6 },
+            { id: 53, name: "MALATYA", region: "Doğu Anadolu Bölgesi", minScore: 8500, duration: 6, kira: "18.000 - 25.000 TL", tazminat: "5.380 TL", lojman: "Var", devletHastane: 3, ozelHastane: 2, avm: 2 },
+            { id: 54, name: "KAHRAMANMARAŞ", region: "Akdeniz Bölgesi", minScore: 8200, duration: 6, kira: "18.000 - 26.000 TL", tazminat: "5.380 TL", lojman: "Var", devletHastane: 4, ozelHastane: 3, avm: 6 },
+            { id: 55, name: "SİVAS", region: "İç Anadolu Bölgesi", minScore: 10711, duration: 6, kira: "16.000 - 23.000 TL", tazminat: "5.380 TL", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 56, name: "TOKAT", region: "Karadeniz Bölgesi", minScore: 10879, duration: 6, kira: "15.000 - 21.000 TL", tazminat: "7.149 TL", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 57, name: "YOZGAT", region: "İç Anadolu Bölgesi", minScore: 9506, duration: 6, kira: "14.000 - 20.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 },
+            { id: 58, name: "RİZE", region: "Karadeniz Bölgesi", minScore: 9660, duration: 6, kira: "18.000 - 26.000 TL", tazminat: "Ödeme Yok", lojman: "Var", devletHastane: 2, ozelHastane: 1, avm: 1 }
+        ];
+
+        let myPreferences = JSON.parse(localStorage.getItem('myPreferences2026')) || [];
+        let selectedIndices = []; 
+
+        const regionVals = { "Marmara Bölgesi": 1, "Ege Bölgesi": 2, "Akdeniz Bölgesi": 3, "İç Anadolu Bölgesi": 4, "Karadeniz Bölgesi": 5, "Doğu Anadolu Bölgesi": 6, "Güneydoğu Anadolu Bölgesi": 7 };
+
+        function getProbability(cityMinScore) {
+            let diff = myScore - cityMinScore;
+            if (diff >= 300) return { text: "Çok Yüksek", cls: "prob-high" };
+            if (diff >= 0) return { text: "Yüksek", cls: "prob-high" };
+            if (diff >= -200) return { text: "Sınırda", cls: "prob-mid" };
+            return { text: "Düşük", cls: "prob-low" };
+        }
+
+        function updateScore() {
+            let val = parseInt(document.getElementById('userScoreInput').value);
+            if(isNaN(val) || val < 0) val = 10000;
+            myScore = val;
+            localStorage.setItem('myCustomScore2026', myScore);
+            renderApp();
+        }
+
+        // --- HARİTA ---
+        google.charts.load('current', { 'packages':['geochart'] });
+        google.charts.setOnLoadCallback(drawMap);
+
+        function generateTooltipHTML(city) {
+            const prob = getProbability(city.minScore);
+            const tazminatHTML = city.tazminat !== "Ödeme Yok" ? `<span style="color:#e67e22; font-weight:bold;">${city.tazminat}</span>` : "Ödeme Yok";
+            
+            return `
+                <div style="padding: 10px;">
+                    <h4 style="margin: 0 0 10px 0; color: #1e3a8a; border-bottom: 1px solid #e2e8f0; padding-bottom: 5px;">${city.name}</h4>
+                    <p style="margin: 4px 0;"><strong>Gelme İhtimali:</strong> <span class="${prob.cls}">${prob.text}</span></p>
+                    <p style="margin: 4px 0;"><strong>Bölge:</strong> ${city.region}</p>
+                    <p style="margin: 4px 0;"><strong>Görev Süresi:</strong> ${city.duration} Yıl</p>
+                    <p style="margin: 4px 0;"><strong>Tazminat:</strong> ${tazminatHTML}</p>
+                    <p style="margin: 4px 0;"><strong>Kira:</strong> ${city.kira}</p>
+                    <p style="margin: 4px 0;"><strong>Lojman:</strong> ${city.lojman}</p>
+                    <p style="margin: 4px 0;"><strong>Taban Puan:</strong> ${city.minScore}</p>
+                </div>
+            `;
+        }
+
+        function drawMap() {
+            if (typeof google === 'undefined' || !google.visualization) return;
+            var data = new google.visualization.DataTable();
+            data.addColumn('string', 'City');
+            data.addColumn('number', 'Durum'); 
+            data.addColumn({type: 'string', role: 'tooltip', p: {'html': true}});
+
+            citiesData.forEach(city => {
+                if (city.minScore > 15000 || city.minScore < 2000) return;
+                const isScoreSufficient = myScore >= city.minScore;
+                const plateCode = "TR-" + plates[city.name];
+                
+                let status = 0; 
+                const prefIndex = myPreferences.indexOf(city.id);
+                if (prefIndex > -1) status = regionVals[city.region]; 
+                else if (!isScoreSufficient) status = -1; 
+                
+                data.addRow([plateCode, status, generateTooltipHTML(city)]);
+            });
+
+            var options = {
+                region: 'TR', 
+                resolution: 'provinces',
+                keepAspectRatio: true, 
+                colorAxis: { values: [-1, 0, 1, 2, 3, 4, 5, 6, 7], colors: ['#e11d48', '#cbd5e1', '#f59e0b', '#10b981', '#0ea5e9', '#f97316', '#059669', '#8b5cf6', '#ea580c'] },
+                backgroundColor: 'transparent', datalessRegionColor: '#f8fafc', defaultColor: '#f8fafc',
+                legend: 'none', tooltip: { isHtml: true, trigger: 'focus' }
+            };
+            var chart = new google.visualization.GeoChart(document.getElementById('map-container'));
+            chart.draw(data, options);
+        }
+        window.addEventListener('resize', drawMap);
+
+        // --- TOOLTIP İŞLEMLERİ ---
+        const customTooltip = document.getElementById('custom-tooltip');
+        function showListTooltip(event, cityId) {
+            const city = citiesData.find(c => c.id === cityId);
+            if (!city) return;
+            customTooltip.innerHTML = generateTooltipHTML(city);
+            customTooltip.style.display = 'block';
+            document.addEventListener('mousemove', moveTooltip);
+            moveTooltip(event);
+        }
+        function hideListTooltip() { customTooltip.style.display = 'none'; document.removeEventListener('mousemove', moveTooltip); }
+        function moveTooltip(e) { customTooltip.style.left = (e.clientX + 15) + 'px'; customTooltip.style.top = (e.clientY + 15) + 'px'; }
+
+        // --- RENDER HAVUZ LİSTESİ ---
+        function renderPool() {
+            const poolContainer = document.getElementById('city-pool');
+            const searchTerm = document.getElementById('searchInput').value.toLocaleUpperCase('tr-TR');
+            poolContainer.innerHTML = '';
+            
+            let displayCount = 0;
+
+            citiesData.forEach(city => {
+                if (myPreferences.includes(city.id) || city.minScore > 15000 || city.minScore < 2000) return;
+                if (searchTerm && !city.name.toLocaleUpperCase('tr-TR').includes(searchTerm)) return;
+
+                displayCount++;
+                const prob = getProbability(city.minScore);
+                const tazminatHTML = city.tazminat !== "Ödeme Yok" ? `<span style="color:#e67e22;">(${city.tazminat})</span>` : "";
+
+                poolContainer.innerHTML += `
+                    <div class="city-card" onmouseenter="showListTooltip(event, ${city.id})" onmouseleave="hideListTooltip()">
+                        <div class="city-info">
+                            <span class="rank-number">${displayCount}.</span>
+                            <div>
+                                <h4>${city.name} ${tazminatHTML}</h4>
+                                <p>İhtimal: <span class="${prob.cls}">${prob.text}</span> | Puan: <b>${city.minScore}</b></p>
+                            </div>
+                        </div>
+                        <button class="btn btn-add" onclick="addCity(${city.id}); event.stopPropagation();">Ekle</button>
+                    </div>
+                `;
+            });
+            
+            document.getElementById('pool-count').innerText = `${displayCount} İl`;
+        }
+
+        // --- RENDER TERCİH LİSTESİ ---
+        function renderPreferences() {
+            const prefContainer = document.getElementById('preference-list');
+            prefContainer.innerHTML = '';
+
+            myPreferences.forEach((prefId, index) => {
+                const city = citiesData.find(c => c.id === prefId);
+                if (!city) return;
+
+                const prob = getProbability(city.minScore);
+                const isSelected = selectedIndices.includes(index) ? 'selected' : '';
+                
+                prefContainer.innerHTML += `
+                    <div class="city-card ${isSelected}" onclick="toggleSelect(${index})" onmouseenter="showListTooltip(event, ${city.id})" onmouseleave="hideListTooltip()">
+                        <div class="city-info">
+                            <span class="rank-number">${index + 1}.</span>
+                            <div>
+                                <h4>${city.name}</h4>
+                                <p>İhtimal: <span class="${prob.cls}">${prob.text}</span> | Puan: <b>${city.minScore}</b></p>
+                            </div>
+                        </div>
+                        <button class="btn btn-remove" onclick="removeCity(${city.id}); event.stopPropagation();">Çıkar</button>
+                    </div>
+                `;
+            });
+            
+            document.getElementById('pref-count').innerText = `${myPreferences.length} İl`;
+        }
+
+        function toggleSelect(index) {
+            const pos = selectedIndices.indexOf(index);
+            if (pos > -1) selectedIndices.splice(pos, 1);
+            else selectedIndices.push(index);
+            renderPreferences();
+        }
+
+        function moveSelectedUp() {
+            selectedIndices.sort((a, b) => a - b);
+            for (let i = 0; i < selectedIndices.length; i++) {
+                let idx = selectedIndices[i];
+                if (idx > 0 && !selectedIndices.includes(idx - 1)) {
+                    let temp = myPreferences[idx - 1];
+                    myPreferences[idx - 1] = myPreferences[idx];
+                    myPreferences[idx] = temp;
+                    selectedIndices[i] = idx - 1;
+                }
+            }
+            saveData(); renderApp();
+        }
+
+        function moveSelectedDown() {
+            selectedIndices.sort((a, b) => b - a);
+            for (let i = 0; i < selectedIndices.length; i++) {
+                let idx = selectedIndices[i];
+                if (idx < myPreferences.length - 1 && !selectedIndices.includes(idx + 1)) {
+                    let temp = myPreferences[idx + 1];
+                    myPreferences[idx + 1] = myPreferences[idx];
+                    myPreferences[idx] = temp;
+                    selectedIndices[i] = idx + 1;
+                }
+            }
+            saveData(); renderApp();
+        }
+
+        function filterPool() { renderPool(); }
+        
+        function addCity(id) { 
+            myPreferences.push(id); 
+            selectedIndices = []; 
+            hideListTooltip(); saveData(); renderApp(); 
+        }
+        
+        function removeCity(id) { 
+            myPreferences = myPreferences.filter(prefId => prefId !== id); 
+            selectedIndices = []; 
+            hideListTooltip(); saveData(); renderApp(); 
+        }
+
+        function preparePrint() {
+            if (myPreferences.length === 0) { alert("Yazdırmak için önce listenize il eklemelisiniz."); return; }
+            const d = new Date();
+            const dateString = ("0" + d.getDate()).slice(-2) + "." + ("0"+(d.getMonth()+1)).slice(-2) + "." + d.getFullYear();
+
+            let printHTML = `
+                <div class="print-header">2026 YILI EMNİYET TEŞKİLATI 1. BÖLGE TAYİN TERCİH DÖKÜMÜ</div>
+                <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:10px;">
+                    <div><strong>Adı Soyadı:</strong> ........................................ <strong>Sicili:</strong> ....................</div>
+                    <div><strong>Mesleki Puan:</strong> ${myScore} | <strong>Tarih:</strong> ${dateString}</div>
+                </div>
+                <table class="print-table">
+                    <thead><tr><th>Sıra</th><th>İl Adı</th><th>Gelme İhtimali</th><th>Tazminat</th><th>Kira</th><th>Lojman</th><th>Taban Puan</th></tr></thead>
+                    <tbody>
+            `;
+            myPreferences.forEach((prefId, index) => {
+                const city = citiesData.find(c => c.id === prefId);
+                if(city) {
+                    const prob = getProbability(city.minScore);
+                    printHTML += `<tr><td><strong>${index + 1}</strong></td><td><strong>${city.name}</strong></td><td>${prob.text}</td><td>${city.tazminat}</td><td>${city.kira}</td><td>${city.lojman}</td><td>${city.minScore}</td></tr>`;
+                }
+            });
+            printHTML += `</tbody></table><div style="margin-top:40px; text-align:right; padding-right:50px;"><strong>İmza</strong><br><br>...........................</div>`;
+            document.getElementById('print-area').innerHTML = printHTML;
+            window.print();
+        }
+
+        function saveData() { localStorage.setItem('myPreferences2026', JSON.stringify(myPreferences)); }
+        function renderApp() { renderPool(); renderPreferences(); if (typeof drawMap === 'function') drawMap(); }
+        
+        renderApp();
+    </script>
+</body>
+</html>
